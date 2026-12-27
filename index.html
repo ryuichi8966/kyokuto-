@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>改善提案</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -104,7 +105,8 @@
   input[type="date"] { font-family: var(--font-mono); font-size: 0.9375rem; }
   textarea { min-height: 128px; resize: vertical; line-height: 1.7; }
   textarea.short { min-height: 76px; }
-  select { width: auto; flex: 1 1 0; min-width: 0; }
+  select { width: 100%; }
+  .ym select { width: auto; flex: 1 1 0; min-width: 0; }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.7; }
   input:hover, textarea:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
   input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, .drop:focus-visible {
@@ -291,7 +293,6 @@
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
-<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
 
@@ -314,7 +315,8 @@
           </div>
           <div class="field">
             <label for="office">事業所名</label>
-            <input id="office" type="text" placeholder="事業所名" required>
+            <select id="office" required></select>
+            <input id="officeOther" type="text" placeholder="事業所名を入力" aria-label="事業所名（直接入力）" hidden>
           </div>
           <div class="field">
             <label for="employeeName">氏名</label>
@@ -493,6 +495,69 @@
   for (var y = cy; y >= cy - 50; y--) yearSel.appendChild(new Option(String(y), String(y)));
   monthSel.appendChild(new Option('選択', ''));
   for (var m = 1; m <= 12; m++) monthSel.appendChild(new Option(String(m), String(m)));
+
+  /* 事業所の選択肢（施設一覧より、北海道を除く） */
+  var OFFICES = [
+    ['東北・関東', [
+      'クリーンパーク茂原リサイクルプラザ',
+      '藤岡市鬼石資源化センター',
+      '草加市リサイクルセンター',
+      '粗大ごみ破砕処理施設',
+      '船橋市 西浦資源リサイクル施設',
+      '京浜島不燃ごみ処理センター',
+      'みずほリサイクルプラザ',
+      'つくば市リサイクルセンター',
+      'さいたま市桜環境センター',
+      '岩手・玉山清掃事業所',
+      '水戸市清掃工場リサイクルセンター',
+      'クリーンセンター八乙女',
+      '霞台クリーンセンター'
+    ]],
+    ['中部・関西', [
+      '羽咋リサイクルセンター',
+      '小牧岩倉衛生組合環境センター',
+      'エコハウス・小牧',
+      '安城市リサイクルプラザ',
+      '小浜市リサイクルプラザ',
+      'リサイクルセンター長谷山',
+      '岐阜市リサイクルセンター',
+      '西宮市東部総合処理センター資源循環施設',
+      '八尾市立リサイクルセンター',
+      '隠岐の島町立島後リサイクルセンター',
+      '大津市環境美化センター内 リサイクル施設',
+      '大津市北部クリーンセンター内 リサイクル施設',
+      '大津市北部クリーンセンター内 プラスチック容器資源化施設'
+    ]],
+    ['九州・沖縄', [
+      'クリーンヒル宝満',
+      'クリーンパークわかすぎ',
+      'ECOパーク宗像',
+      'くらじクリーンセンター',
+      '泉水最終処分場ごみ資源化施設',
+      '佐世保市西部クリーンセンター',
+      '遠賀・中間リレーセンター',
+      'なんさつECOの杜'
+    ]]
+  ];
+  var officeSel = $('office'), officeOther = $('officeOther');
+  officeSel.appendChild(new Option('選択してください', ''));
+  OFFICES.forEach(function (g) {
+    var og = document.createElement('optgroup');
+    og.label = g[0];
+    g[1].forEach(function (n) { og.appendChild(new Option(n, n)); });
+    officeSel.appendChild(og);
+  });
+  officeSel.appendChild(new Option('その他（直接入力）', '__other__'));
+  function syncOffice() {
+    var other = officeSel.value === '__other__';
+    officeOther.hidden = !other;
+    officeOther.required = other;
+    if (!other) officeOther.value = '';
+  }
+  officeSel.addEventListener('change', function () {
+    syncOffice();
+    if (!officeOther.hidden) officeOther.focus();
+  });
 
   /* 対象区分の自動判定：入社年月から36か月以上たっていれば「入社4年め以降」 */
   function tenureOf() {
@@ -695,6 +760,7 @@
     renderThumbs('after');
     renderFormFiles();
     syncChips();
+    syncOffice();
     updateTenure();
   }
   $('form').addEventListener('submit', function (e) {
@@ -707,7 +773,7 @@
 
     var title = v('title'), cur = v('currentSituation'), imp = v('improvedSituation'),
         employeeId = v('employeeId'), employeeName = v('employeeName'),
-        office = v('office'), submitDate = v('submitDate');
+        office = officeSel.value === '__other__' ? v('officeOther') : v('office'), submitDate = v('submitDate');
     if (!title || !cur || !imp || !employeeId || !employeeName || !office || !submitDate || !catEl || !implEl || !t || t.diff < 0) return;
 
     var appeal = {};
