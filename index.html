@@ -7,11 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
-<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-</head>
-<body>
 <style>
-  /* Layout: 中央1カラムの帳票スタイル。申請者情報の台帳パネル → 課題/改善の対比 → 添付 → 投稿一覧 */
+  /* Layout: 中央1カラムの帳票スタイル。様式1の順（提案者情報 → 件名 → 区分 → 改善前/後 → アピール → 添付）→ 投稿一覧 */
   :root {
     --bg: #edf0f5;
     --surface: #ffffff;
@@ -80,18 +77,20 @@
     border-radius: 14px;
     box-shadow: var(--shadow);
   }
-  .card-head { padding: 24px 28px 0; }
+  .card-head { padding: 24px 28px 0; display: flex; flex-direction: column; gap: 6px; }
   .card-body { padding: 20px 28px 28px; }
 
   form { display: flex; flex-direction: column; gap: 22px; }
   .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .span-2 { grid-column: 1 / -1; }
   label, .label {
     font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: var(--muted);
   }
-  input[type="text"], input[type="date"], textarea {
+  .label .note { font-weight: 400; letter-spacing: 0; margin-left: 6px; }
+  input[type="text"], input[type="date"], textarea, select {
     width: 100%;
     font: inherit;
     color: var(--fg);
@@ -104,13 +103,24 @@
   }
   input[type="date"] { font-family: var(--font-mono); font-size: 0.9375rem; }
   textarea { min-height: 128px; resize: vertical; line-height: 1.7; }
+  textarea.short { min-height: 76px; }
+  select { width: auto; flex: 1 1 0; min-width: 0; }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.7; }
-  input:hover, textarea:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-  input:focus-visible, textarea:focus-visible, button:focus-visible, .chip:focus-visible, .drop:focus-visible {
+  input:hover, textarea:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, .drop:focus-visible {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
   }
+
+  .ym { display: flex; align-items: center; gap: 8px; }
+  .ym span { color: var(--muted); font-size: 0.875rem; }
+  .readout {
+    min-height: 44px; display: flex; align-items: center;
+    padding: 10px 12px; border-radius: 8px;
+    border: 1px dashed var(--line); color: var(--muted); font-size: 0.9375rem;
+  }
+  .readout.set { border-style: solid; color: var(--fg); font-weight: 600; background: var(--surface); }
 
   .panel {
     background: var(--surface-2);
@@ -123,15 +133,21 @@
   .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel .field label { color: var(--muted); }
 
-  .ba-label { display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; color: var(--fg); letter-spacing: 0.02em; }
+  .hint { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+  .lead { font-size: 0.875rem; }
+
+  .ba-label { display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; color: var(--fg); letter-spacing: 0.02em; line-height: 1.5; }
   .ba-label .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
   .ba-label.after .dot { background: var(--accent); }
+  .ba-sub { font-size: 0.8125rem; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
-    font: inherit;
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     font-size: 0.875rem;
     font-weight: 500;
+    letter-spacing: 0;
     color: var(--fg);
     background: var(--surface);
     border: 1px solid var(--line);
@@ -141,8 +157,17 @@
     cursor: pointer;
     transition: background .15s, color .15s, border-color .15s;
   }
+  .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .chip:hover { border-color: var(--accent); }
-  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .chip:has(input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+  .chip.check::before {
+    content: ""; width: 16px; height: 16px; flex: none;
+    border: 1.5px solid currentColor; border-radius: 4px; opacity: 0.7;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; line-height: 1; font-weight: 700;
+  }
+  .chip.check.on::before { content: "✓"; opacity: 1; }
 
   .drop {
     border: 1.5px dashed var(--line);
@@ -154,7 +179,6 @@
   }
   .drop.over { border-color: var(--accent); background: var(--accent-soft); }
   .drop-top { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-  .hint { margin: 0; font-size: 0.8125rem; color: var(--muted); }
 
   button { font: inherit; }
   .btn {
@@ -218,6 +242,7 @@
     white-space: nowrap;
   }
   .badge.outline { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .meta {
     margin: 16px 0 0;
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px;
@@ -233,13 +258,23 @@
   .ba section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .ba p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
   .ba section.after p { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
-  .ba h3 { font-size: 0.875rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  .ba h3 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .ba h3 { font-size: 0.875rem; font-weight: 600; display: flex; align-items: center; gap: 8px; line-height: 1.5; }
+  .ba h3 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
   .ba .after h3 .dot { background: var(--accent); }
+
+  .appeal { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .appeal h4 { margin: 0; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
+  .appeal-row {
+    display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 12px;
+    padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+  }
+  .appeal-k { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+  .appeal-v { white-space: pre-wrap; overflow-wrap: anywhere; }
 
   .p-files { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
   .p-files h4 { margin: 0; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
-  .p-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .p-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .foot-badges { display: flex; flex-wrap: wrap; gap: 8px; }
   .like { font-variant-numeric: tabular-nums; }
 
   footer { background: #000; border-radius: 14px; padding: 36px 16px; display: flex; justify-content: center; }
@@ -249,50 +284,95 @@
     body { padding-block: 20px 16px; font-size: 14.5px; }
     .card-head { padding: 20px 18px 0; }
     .card-body { padding: 16px 18px 22px; }
-    .grid-2, .meta, .ba { grid-template-columns: minmax(0, 1fr); }
+    .grid-2, .meta, .ba, .appeal-row { grid-template-columns: minmax(0, 1fr); }
+    .appeal-row { gap: 2px; }
     .p-head { flex-direction: column-reverse; gap: 10px; align-items: flex-start; }
     h1 { font-size: 1.5rem; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+</head>
+<body>
 
 <div class="wrap">
   <div class="card">
-    <div class="card-head"><h1>改善提案の投稿</h1></div>
+    <div class="card-head">
+      <h1>改善提案の投稿</h1>
+      <p class="hint lead">要点を簡潔に、数値、図解など具体的にまとめましょう。</p>
+    </div>
     <div class="card-body">
       <form id="form">
         <div class="panel grid-2">
           <div class="field">
-            <label for="submitDate">申請日</label>
+            <label for="submitDate">提案年月日</label>
             <input id="submitDate" type="date" required>
+          </div>
+          <div class="field">
+            <span class="label">受付年月日</span>
+            <div class="readout">投稿した日が自動で入ります</div>
           </div>
           <div class="field">
             <label for="office">事業所名</label>
             <input id="office" type="text" placeholder="事業所名" required>
           </div>
           <div class="field">
-            <label for="employeeId">社員番号</label>
-            <input id="employeeId" type="text" placeholder="社員番号" required>
-          </div>
-          <div class="field">
             <label for="employeeName">氏名</label>
             <input id="employeeName" type="text" placeholder="氏名" required>
           </div>
           <div class="field">
-            <label for="hireDate">入社日</label>
-            <input id="hireDate" type="date" required>
+            <label for="employeeId">社員番号</label>
+            <input id="employeeId" type="text" placeholder="社員番号" required>
+          </div>
+          <div class="field">
+            <label for="hireYear">入社年月</label>
+            <div class="ym">
+              <select id="hireYear" required aria-label="入社年"></select><span>年</span>
+              <select id="hireMonth" required aria-label="入社月"></select><span>月</span>
+            </div>
+          </div>
+          <div class="field span-2">
+            <span class="label">対象区分（提案年月日と入社年月から自動判定）</span>
+            <div class="readout" id="tenure" aria-live="polite">提案年月日と入社年月を入れると表示されます</div>
           </div>
         </div>
 
         <div class="field">
-          <label for="title">タイトル</label>
-          <input id="title" type="text" placeholder="タイトル" required>
+          <label for="title">件名</label>
+          <input id="title" type="text" placeholder="件名" required>
+        </div>
+
+        <div class="field">
+          <span class="label" id="cat-label">カテゴリー<span class="note">最も当てはまるもの1つを選択</span></span>
+          <div class="chips" role="radiogroup" aria-labelledby="cat-label">
+            <label class="chip"><input type="radio" name="category" value="安全衛生の提案" required>安全衛生の提案</label>
+            <label class="chip"><input type="radio" name="category" value="品質の維持・向上">品質の維持・向上</label>
+            <label class="chip"><input type="radio" name="category" value="業務・作業の効率化">業務・作業の効率化</label>
+            <label class="chip"><input type="radio" name="category" value="作業環境の改善">作業環境の改善</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" id="opt-label">任意チェック<span class="note">当てはまるものがあれば選択</span></span>
+          <div class="chips" role="group" aria-labelledby="opt-label">
+            <label class="chip check"><input type="checkbox" name="option" value="キャンペーン提案">キャンペーン提案</label>
+            <label class="chip check"><input type="checkbox" name="option" value="エイジフレンドリー提案">エイジフレンドリー提案</label>
+            <label class="chip check"><input type="checkbox" name="option" value="ヒヤリハット事案">ヒヤリハット事案</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" id="impl-label">実施区分</span>
+          <div class="chips" role="radiogroup" aria-labelledby="impl-label">
+            <label class="chip"><input type="radio" name="impl" value="実施提案" required>実施提案</label>
+            <label class="chip"><input type="radio" name="impl" value="未実施提案">未実施提案</label>
+          </div>
         </div>
 
         <div class="panel grid-2">
           <div class="field">
-            <label class="ba-label" for="currentSituation"><span class="dot"></span>現状の課題</label>
-            <textarea id="currentSituation" placeholder="現在の問題点や課題について具体的に記入してください" required></textarea>
+            <label class="ba-label" for="currentSituation"><span class="dot"></span><span>【改善前】<span class="ba-sub">現在の方法（略図・記事）・不具合点</span></span></label>
+            <textarea id="currentSituation" placeholder="現在の方法と不具合点を、数値や図解も使って具体的に記入してください" required></textarea>
             <div class="photos">
               <input id="photoInput-before" type="file" accept="image/*" multiple hidden>
               <button type="button" class="btn small" id="photoPick-before">
@@ -303,8 +383,8 @@
             </div>
           </div>
           <div class="field">
-            <label class="ba-label after" for="improvedSituation"><span class="dot"></span>改善後の内容</label>
-            <textarea id="improvedSituation" placeholder="改善案や期待される効果について具体的に記入してください" required></textarea>
+            <label class="ba-label after" for="improvedSituation"><span class="dot"></span><span>【改善後】<span class="ba-sub">改善後の方法（略図・記事）・利点や効果</span></span></label>
+            <textarea id="improvedSituation" placeholder="改善後の方法と、利点や効果を具体的に記入してください" required></textarea>
             <div class="photos">
               <input id="photoInput-after" type="file" accept="image/*" multiple hidden>
               <button type="button" class="btn small" id="photoPick-after">
@@ -317,8 +397,26 @@
         </div>
 
         <div class="field">
-          <span class="label">カテゴリー</span>
-          <div class="chips" id="chips"></div>
+          <span class="label">その他のアピールポイント<span class="note">任意</span></span>
+          <p class="hint">上記効果以外で、以下項目についても効果が見込めるものは内容を記載する。該当しない箇所は未記載。費用の効果については「品質の維持・向上」もしくは「業務・作業の効率化」に記載。</p>
+          <div class="panel grid-2">
+            <div class="field">
+              <label for="appeal-safety">安全衛生</label>
+              <textarea id="appeal-safety" class="short"></textarea>
+            </div>
+            <div class="field">
+              <label for="appeal-quality">品質の維持・向上</label>
+              <textarea id="appeal-quality" class="short"></textarea>
+            </div>
+            <div class="field">
+              <label for="appeal-efficiency">業務・作業の効率化</label>
+              <textarea id="appeal-efficiency" class="short"></textarea>
+            </div>
+            <div class="field">
+              <label for="appeal-environment">作業環境の改善</label>
+              <textarea id="appeal-environment" class="short"></textarea>
+            </div>
+          </div>
         </div>
 
         <div class="field">
@@ -350,8 +448,13 @@
 
 <script>
 (function () {
-  var categories = ['業務改善', '作業環境の改善', '安全性向上', '品質の維持、向上'];
-  var state = { proposals: [], attachments: [], photos: { before: [], after: [] }, category: categories[0] };
+  var APPEAL = [
+    ['safety', '安全衛生'],
+    ['quality', '品質の維持・向上'],
+    ['efficiency', '業務・作業の効率化'],
+    ['environment', '作業環境の改善']
+  ];
+  var state = { proposals: [], attachments: [], photos: { before: [], after: [] } };
 
   var ICON = {
     x: '<svg class="ic" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
@@ -371,6 +474,11 @@
     (children || []).forEach(function (c) { if (c) n.appendChild(c); });
     return n;
   }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
   function formatFileSize(bytes) {
     if (bytes === 0) return '0 Bytes';
     var k = 1024, sizes = ['Bytes', 'KB', 'MB', 'GB'];
@@ -378,18 +486,53 @@
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   }
 
-  /* categories */
-  function renderChips() {
-    var box = $('chips');
-    box.innerHTML = '';
-    categories.forEach(function (cat) {
-      var b = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(state.category === cat), text: cat });
-      b.addEventListener('click', function () { state.category = cat; renderChips(); });
-      box.appendChild(b);
+  /* 入社年月の選択肢 */
+  var cy = new Date().getFullYear();
+  var yearSel = $('hireYear'), monthSel = $('hireMonth');
+  yearSel.appendChild(new Option('選択', ''));
+  for (var y = cy; y >= cy - 50; y--) yearSel.appendChild(new Option(String(y), String(y)));
+  monthSel.appendChild(new Option('選択', ''));
+  for (var m = 1; m <= 12; m++) monthSel.appendChild(new Option(String(m), String(m)));
+
+  /* 対象区分の自動判定：入社年月から36か月以上たっていれば「入社4年め以降」 */
+  function tenureOf() {
+    var sd = $('submitDate').value;
+    var hy = parseInt(yearSel.value, 10), hm = parseInt(monthSel.value, 10);
+    if (!sd || !hy || !hm) return null;
+    var p = sd.split('-');
+    var diff = (parseInt(p[0], 10) - hy) * 12 + (parseInt(p[1], 10) - hm);
+    return { diff: diff, band: diff >= 36 ? '入社4年め以降' : '入社3年まで' };
+  }
+  function updateTenure() {
+    var t = tenureOf(), out = $('tenure');
+    out.classList.remove('set');
+    monthSel.setCustomValidity('');
+    if (!t) { out.textContent = '提案年月日と入社年月を入れると表示されます'; return; }
+    if (t.diff < 0) {
+      out.textContent = '入社年月が提案年月日より後になっています';
+      monthSel.setCustomValidity('入社年月が提案年月日より後になっています');
+      return;
+    }
+    out.textContent = t.band;
+    out.classList.add('set');
+  }
+  ['change', 'input'].forEach(function (ev) {
+    $('submitDate').addEventListener(ev, updateTenure);
+  });
+  yearSel.addEventListener('change', updateTenure);
+  monthSel.addEventListener('change', updateTenure);
+
+  /* チップ（ラジオ／チェック）の選択表示 */
+  function syncChips() {
+    Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) {
+      c.classList.toggle('on', c.querySelector('input').checked);
     });
   }
+  $('form').addEventListener('change', function (e) {
+    if (e.target.closest && e.target.closest('.chip')) syncChips();
+  });
 
-  /* attachments (form) */
+  /* 添付ファイル（フォーム） */
   function renderFormFiles() {
     var box = $('files');
     box.innerHTML = '';
@@ -429,7 +572,7 @@
   });
   drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
 
-  /* photos (before / after) */
+  /* 写真（改善前／改善後） */
   function renderThumbs(kind) {
     var box = $('thumbs-' + kind);
     box.innerHTML = '';
@@ -459,7 +602,7 @@
     }));
   }
 
-  /* proposals */
+  /* 投稿一覧 */
   function metaItem(label, value, jp) {
     return el('div', null, [el('dt', { text: label }), el('dd', { class: jp ? 'jp' : '', text: value })]);
   }
@@ -469,6 +612,22 @@
     state.proposals.forEach(function (p) {
       var like = el('button', { type: 'button', class: 'btn small like', html: ICON.like + '<span>' + p.likes + '</span>', 'aria-label': 'いいね' });
       like.addEventListener('click', function () { p.likes += 1; renderList(); });
+
+      var tags = p.options.length
+        ? el('div', { class: 'tags' }, p.options.map(function (o) { return el('span', { class: 'badge outline', text: o }); }))
+        : null;
+
+      var filled = APPEAL.filter(function (a) { return p.appeal[a[0]]; });
+      var appeal = filled.length
+        ? el('div', { class: 'appeal' }, [el('h4', { text: 'その他のアピールポイント' })].concat(
+            filled.map(function (a) {
+              return el('div', { class: 'appeal-row' }, [
+                el('div', { class: 'appeal-k', text: a[1] }),
+                el('div', { class: 'appeal-v', text: p.appeal[a[0]] })
+              ]);
+            })
+          ))
+        : null;
 
       var files = null;
       if (p.attachments && p.attachments.length) {
@@ -490,73 +649,100 @@
             el('h2', { text: p.title }),
             el('span', { class: 'badge', text: p.category })
           ]),
+          tags,
           el('dl', { class: 'meta' }, [
-            metaItem('申請日', p.submitDate),
+            metaItem('提案年月日', p.submitDate),
+            metaItem('受付年月日', p.receiptDate),
             metaItem('事業所', p.office, true),
             metaItem('申請者', p.employeeName + ' (' + p.employeeId + ')', true),
-            metaItem('入社日', p.hireDate),
-            metaItem('投稿日時', p.createdAt)
+            metaItem('入社年月', p.hireYm, true),
+            metaItem('対象区分', p.tenure, true)
           ]),
           el('div', { class: 'ba' }, [
             el('section', null, [
-              el('h3', { html: '<span class="dot"></span>現状の課題:' }),
+              el('h3', { html: '<span class="dot"></span>【改善前】現在の方法・不具合点' }),
               el('p', { text: p.currentSituation }),
               photoGrid(p.photos && p.photos.before)
             ]),
             el('section', { class: 'after' }, [
-              el('h3', { html: '<span class="dot"></span>改善後の内容:' }),
+              el('h3', { html: '<span class="dot"></span>【改善後】改善後の方法・利点や効果' }),
               el('p', { text: p.improvedSituation }),
               photoGrid(p.photos && p.photos.after)
             ])
           ]),
+          appeal,
           files,
-          el('div', { class: 'p-foot' }, [el('span', { class: 'badge outline', text: p.status }), like])
+          el('div', { class: 'p-foot' }, [
+            el('div', { class: 'foot-badges' }, [
+              el('span', { class: 'badge outline', text: p.status }),
+              el('span', { class: 'badge outline', text: p.impl })
+            ]),
+            like
+          ])
         ])
       ]);
       list.appendChild(card);
     });
   }
 
-  $('form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var v = function (id) { return $(id).value; };
-    var title = v('title'), cur = v('currentSituation'), imp = v('improvedSituation'),
-        employeeId = v('employeeId'), employeeName = v('employeeName'),
-        hireDate = v('hireDate'), office = v('office'), submitDate = v('submitDate');
-    if (!title || !cur || !imp || !employeeId || !employeeName || !hireDate || !office || !submitDate) return;
-
-    state.proposals.unshift({
-      id: Date.now(),
-      title: title,
-      currentSituation: cur,
-      improvedSituation: imp,
-      category: state.category,
-      status: '新規',
-      likes: 0,
-      createdAt: new Date().toLocaleString(),
-      employeeId: employeeId,
-      employeeName: employeeName,
-      hireDate: hireDate,
-      office: office,
-      submitDate: submitDate,
-      attachments: state.attachments.slice(),
-      photos: { before: state.photos.before.slice(), after: state.photos.after.slice() }
-    });
-
-    ['title', 'currentSituation', 'improvedSituation', 'employeeId', 'employeeName', 'hireDate', 'office', 'submitDate']
-      .forEach(function (id) { $(id).value = ''; });
+  /* 投稿 */
+  function resetForm() {
+    $('form').reset();
+    $('submitDate').value = todayStr();
     state.attachments = [];
     state.photos = { before: [], after: [] };
     renderThumbs('before');
     renderThumbs('after');
     renderFormFiles();
+    syncChips();
+    updateTenure();
+  }
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = function (id) { return $(id).value.trim(); };
+    var catEl = document.querySelector('input[name="category"]:checked');
+    var implEl = document.querySelector('input[name="impl"]:checked');
+    var options = Array.prototype.map.call(document.querySelectorAll('input[name="option"]:checked'), function (i) { return i.value; });
+    var t = tenureOf();
+
+    var title = v('title'), cur = v('currentSituation'), imp = v('improvedSituation'),
+        employeeId = v('employeeId'), employeeName = v('employeeName'),
+        office = v('office'), submitDate = v('submitDate');
+    if (!title || !cur || !imp || !employeeId || !employeeName || !office || !submitDate || !catEl || !implEl || !t || t.diff < 0) return;
+
+    var appeal = {};
+    APPEAL.forEach(function (a) { appeal[a[0]] = v('appeal-' + a[0]); });
+
+    state.proposals.unshift({
+      id: Date.now(),
+      title: title,
+      category: catEl.value,
+      options: options,
+      impl: implEl.value,
+      currentSituation: cur,
+      improvedSituation: imp,
+      appeal: appeal,
+      status: '新規',
+      likes: 0,
+      receiptDate: todayStr(),
+      submitDate: submitDate,
+      office: office,
+      employeeId: employeeId,
+      employeeName: employeeName,
+      hireYm: yearSel.value + '年' + monthSel.value + '月',
+      tenure: t.band,
+      attachments: state.attachments.slice(),
+      photos: { before: state.photos.before.slice(), after: state.photos.after.slice() }
+    });
+
     renderList();
+    resetForm();
   });
 
-  renderChips();
-  renderFormFiles();
+  resetForm();
   renderList();
 })();
 </script>
+
 </body>
 </html>
